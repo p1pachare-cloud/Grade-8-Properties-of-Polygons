@@ -1,0 +1,30 @@
+export const CAST = [
+  { name: 'John', city: 'Sydney', country: 'Australia', role: 'Team lead & bridge engineer' },
+  { name: 'Mike', city: 'Cape Town', country: 'South Africa', role: 'Sign and road designer' },
+  { name: 'Sarah', city: 'London', country: 'United Kingdom', role: 'Floor-tile planner' },
+  { name: 'Emma', city: 'Toronto', country: 'Canada', role: 'Model builder' },
+  { name: 'Liam', city: 'Dublin', country: 'Ireland', role: 'Stone-pattern fan' },
+  { name: 'Sofia', city: 'Rome', country: 'Italy', role: 'Castle and history expert' },
+  { name: 'Noah', city: 'Nairobi', country: 'Kenya', role: 'Maps and measuring' },
+  { name: 'Aisha', city: 'Mumbai', country: 'India', role: 'Sketch artist & diagonal counter' },
+  { name: 'Carlos', city: 'Mexico City', country: 'Mexico', role: 'Tile and mosaic designer' },
+  { name: 'Yuki', city: 'Kyoto', country: 'Japan', role: 'Wood-pattern craftsperson' },
+  { name: 'Priya', city: 'Singapore', country: 'Singapore', role: 'Algebra whiz' },
+  { name: 'Fatima', city: 'Cairo', country: 'Egypt', role: 'Giza finale guide' },
+  { name: 'Diego', city: 'Rio de Janeiro', country: 'Brazil', role: 'Football-pattern designer' },
+  { name: 'Chloe', city: 'Wellington', country: 'New Zealand', role: 'Park planner' },
+  { name: 'Ravi', city: 'Bengaluru', country: 'India', role: 'Architectural tech lead' },
+];
+
+export const CONTEXT_OBJECTS = [
+  'stop sign',
+  'mosaic tile',
+  'garden bed',
+  'stained-glass window',
+  'wooden screen',
+  'castle courtyard',
+  'park pavilion',
+  'honeycomb panel',
+  'plaza fountain',
+  'glass dome panel',
+];
