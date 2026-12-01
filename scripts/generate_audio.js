@@ -8,9 +8,28 @@ const __dirname = path.dirname(__filename);
 
 // Load .env.local if present
 const envLocalPath = path.resolve(__dirname, '../.env.local');
-if (fs.existsSync(envLocalPath) && process.loadEnvFile) {
+if (fs.existsSync(envLocalPath)) {
+  if (process.loadEnvFile) {
+    try {
+      process.loadEnvFile(envLocalPath);
+    } catch (e) {}
+  }
+  // Manual parse fallback
   try {
-    process.loadEnvFile(envLocalPath);
+    const content = fs.readFileSync(envLocalPath, 'utf8');
+    for (const line of content.split(/\r?\n/)) {
+      const match = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
+      if (match) {
+        const key = match[1];
+        let val = match[2] || '';
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        if (!process.env[key]) {
+          process.env[key] = val.trim();
+        }
+      }
+    }
   } catch (e) {}
 }
 

@@ -8,6 +8,9 @@ if (typeof window !== 'undefined' && window.speechSynthesis) {
 }
 
 let currentAudio = null;
+let currentQueue = null;
+let elevenLabsAuthFailed = false;
+const memoryCache = new Map();
 
 export const STYLE_SETTINGS = {
   celebration:   { stability: 0.12, similarity_boost: 0.45, style: 0.75, use_speaker_boost: true },
@@ -28,6 +31,7 @@ export const celebrate = (text) => ({ text, style: 'celebration' });
 export const instruct = (text) => ({ text, style: 'instruction' });
 
 export function stopNarration() {
+  currentQueue = null;
   if (typeof window !== 'undefined' && window.speechSynthesis) {
     try {
       window.speechSynthesis.cancel();
@@ -43,17 +47,122 @@ export function stopNarration() {
 }
 
 export function unlockAudio() {
-  // No-op
+  getAudioContext();
 }
 
-export async function getAudioUrl() {
+export async function getAudioUrl(text, style = 'statement') {
+  if (!text || typeof text !== 'string') return null;
+
+  // 1. Static pre-generated audio map check
+  if (audioMap && audioMap[text]) {
+    return audioMap[text];
+  }
+
+  const key = `${style}::${text}`;
+  if (memoryCache.has(key)) {
+    return memoryCache.get(key);
+  }
+
+  // 2. Dynamic generation: try server proxy first (/api/elevenlabs)
+  if (!elevenLabsAuthFailed) {
+    try {
+      const res = await fetch('/api/elevenlabs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, style }),
+      });
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        memoryCache.set(key, url);
+        return url;
+      }
+      if (res.status === 401 || res.status === 403 || res.status === 503) {
+        elevenLabsAuthFailed = true;
+      }
+    } catch (e) {
+      // Continue to client-side API fallback
+    }
+  }
+
+  // 3. Fallback: direct ElevenLabs API call in browser if key is present
+  const apiKey = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ELEVENLABS_API_KEY) || '';
+  if (apiKey && !elevenLabsAuthFailed) {
+    try {
+      const res = await fetch('https://api.elevenlabs.io/v1/text-to-speech/Xb7hH8MSUJpSbSDYk0k2', {
+        method: 'POST',
+        headers: {
+          'xi-api-key': apiKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          text,
+          model_id: 'eleven_multilingual_v2',
+          voice_settings: STYLE_SETTINGS[style] || STYLE_SETTINGS.statement,
+        }),
+      });
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        memoryCache.set(key, url);
+        return url;
+      }
+      if (res.status === 401 || res.status === 403) {
+        elevenLabsAuthFailed = true;
+      }
+    } catch (e) {
+      // Audio never blocks execution
+    }
+  }
+
   return null;
 }
 
-// Voice narration completely removed per user request
-export async function narrate() {
+function playAudioClip(url, token) {
+  return new Promise((resolve) => {
+    if (currentQueue !== token) {
+      resolve();
+      return;
+    }
+    const audio = new Audio(url);
+    currentAudio = audio;
+    audio.onended = () => {
+      if (currentAudio === audio) currentAudio = null;
+      resolve();
+    };
+    audio.onerror = () => {
+      if (currentAudio === audio) currentAudio = null;
+      resolve();
+    };
+    audio.play().catch(() => resolve());
+  });
+}
+
+export async function narrate(segments, enabled = true) {
+  if (!enabled || !segments || !Array.isArray(segments) || segments.length === 0) {
+    stopNarration();
+    return;
+  }
   stopNarration();
-  return;
+  const token = Symbol('queue');
+  currentQueue = token;
+
+  for (let i = 0; i < segments.length; i++) {
+    if (currentQueue !== token) return;
+    const item = segments[i];
+    if (!item || !item.text) continue;
+    const url = await getAudioUrl(item.text, item.style);
+    if (currentQueue !== token) return;
+
+    // Eager prefetch next segment
+    if (i + 1 < segments.length && segments[i + 1]?.text) {
+      getAudioUrl(segments[i + 1].text, segments[i + 1].style);
+    }
+
+    if (url) {
+      await playAudioClip(url, token);
+    }
+  }
 }
 
 // Synthesized UI sound effects (chime for correct, buzz for incorrect, click)

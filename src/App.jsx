@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Home } from 'lucide-react';
+import { Home, Volume2, VolumeX } from 'lucide-react';
 import FloatingGeometry from './components/FloatingGeometry';
 import JourneyBar from './components/JourneyBar';
 import IntroScreen from './components/IntroScreen';
@@ -9,7 +9,7 @@ import SimulatePhase from './components/phases/SimulatePhase';
 import PracticePhase from './components/phases/PracticePhase';
 import ReflectPhase from './components/phases/ReflectPhase';
 import { checkBadges } from './utils/badgeEngine';
-import { stopNarration } from './utils/audio';
+import { stopNarration, unlockAudio } from './utils/audio';
 
 const STORAGE_KEY = 'intellia_polygons_g8_v1';
 
@@ -23,6 +23,7 @@ export default function App() {
   const [completedStations, setCompletedStations] = useState([false, false, false, false, false, false]);
   const [diagonalCorrect, setDiagonalCorrect] = useState(0);
   const [convexConcaveCorrect, setConvexConcaveCorrect] = useState(0);
+  const [audioEnabled, setAudioEnabled] = useState(true);
 
   const [phaseComplete, setPhaseComplete] = useState({
     wonder: false,
@@ -52,6 +53,7 @@ export default function App() {
           if (parsed.unlockedBadges) setUnlockedBadges(parsed.unlockedBadges);
           if (parsed.phaseComplete) setPhaseComplete(parsed.phaseComplete);
           if (parsed.completedStations) setCompletedStations(parsed.completedStations);
+          if (typeof parsed.audioEnabled === 'boolean') setAudioEnabled(parsed.audioEnabled);
         }
       }
     } catch (e) {
@@ -73,13 +75,14 @@ export default function App() {
           unlockedBadges,
           phaseComplete,
           completedStations,
+          audioEnabled,
           timestamp: Date.now(),
         })
       );
     } catch (e) {
       console.warn('Session save failed:', e);
     }
-  }, [phase, xp, streak, maxStreak, worldScores, unlockedBadges, phaseComplete, completedStations]);
+  }, [phase, xp, streak, maxStreak, worldScores, unlockedBadges, phaseComplete, completedStations, audioEnabled]);
 
   // Check and unlock badges automatically
   useEffect(() => {
@@ -127,10 +130,26 @@ export default function App() {
         </button>
       )}
 
+      <button
+        className="audio-toggle-btn"
+        onClick={() => {
+          unlockAudio();
+          setAudioEnabled((prev) => {
+            if (prev) stopNarration();
+            return !prev;
+          });
+        }}
+        title={audioEnabled ? 'Mute Voice Audio' : 'Enable Voice Audio'}
+        aria-label={audioEnabled ? 'Mute Voice Audio' : 'Enable Voice Audio'}
+      >
+        {audioEnabled ? <Volume2 size={22} color="#ffd54f" /> : <VolumeX size={22} color="#ff6b6b" />}
+      </button>
+
       {/* Top Journey Bar */}
       <JourneyBar
         currentPhase={phase}
         onSelectPhase={(selectedPhase) => {
+          unlockAudio();
           stopNarration();
           setPhase(selectedPhase);
         }}
@@ -141,8 +160,12 @@ export default function App() {
       <main className="main-stage">
         {phase === 'intro' && (
           <IntroScreen
-            onStart={() => setPhase('wonder')}
+            onStart={() => {
+              unlockAudio();
+              setPhase('wonder');
+            }}
             onSelectPhase={(targetPhase) => {
+              unlockAudio();
               stopNarration();
               setPhase(targetPhase);
             }}
